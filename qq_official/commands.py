@@ -46,7 +46,7 @@ from autopcr.util.roster import roster
 from .api import QQOfficialAPIClient
 from .config import QQBotConfig
 from .context import QQEventContext, ReplyAbort
-from .media import TempMediaStore
+from .media import TempMediaStore, extract_cq_images, stitch_images_vertical
 from .storage import BindingStore
 
 logger = logging.getLogger("qq_official.commands")
@@ -910,33 +910,46 @@ class QQCommandRouter:
             await ctx.finish("请在发送 /识图 时同时附带截图！")
         unit_recognizer = await self._load_unit_recognizer(ctx)
         result = []
-        summaries = []
+        preview_imgs: List[Image.Image] = []
+        notes: List[str] = []
         for idx, img_url in enumerate(ctx.image_urls, 1):
             try:
                 resp = await aiorequests.get(img_url, timeout=20)
                 resp.raise_for_status()
                 image = Image.open(BytesIO(await resp.content))
             except Exception as exc:
-                summaries.append(f"图片{idx}下载失败: {exc}")
+                notes.append(f"图片{idx}下载失败: {exc}")
                 continue
             try:
                 box, summary = await unit_recognizer.recognize(image)
             finally:
                 image.close()
-            summaries.append(f"图片{idx}识别结果: {summary}")
+            _, summary_imgs = extract_cq_images(summary)
+            preview_imgs.extend(summary_imgs)
             if box:
                 result += box
+                team_desc = " / ".join(
+                    " ".join(db.get_unit_name(uid * 100 + 1) for uid in team)
+                    for team in box
+                )
+                notes.append(f"图片{idx}识别结果: {team_desc}")
             else:
-                summaries.append(f"图片{idx}未识别到任何队伍！")
+                notes.append(f"图片{idx}未识别到任何队伍！")
 
         if not result:
-            await ctx.finish("\n".join(summaries) + "\n未识别到任何队伍！")
+            msg = "\n".join(notes) + "\n未识别到任何队伍！"
+            if preview_imgs:
+                await ctx.finish_image(stitch_images_vertical(preview_imgs), text=msg)
+            await ctx.finish(msg)
 
         team_lines = "\n".join(
             f"队伍{idx} {' '.join(db.get_unit_name(uid * 100 + 1) for uid in team)}"
             for idx, team in enumerate(result)
         )
-        await ctx.finish("\n".join(summaries) + f"\n\n/一键编队 1 1\n{team_lines}")
+        final_text = "\n".join(notes) + f"\n\n/一键编队 1 1\n{team_lines}"
+        if preview_imgs:
+            await ctx.finish_image(stitch_images_vertical(preview_imgs), text=final_text)
+        await ctx.finish(final_text)
 
     # ------------------------------------------------------------------
     # Tool Registration & Execution (full parity with server.py)
@@ -1206,7 +1219,8 @@ class QQCommandRouter:
         defends: List[List[int]] = []
         if ctx.image_urls:
             unit_recognizer = await self._load_unit_recognizer(ctx)
-            notes = []
+            notes: List[str] = []
+            preview_imgs: List[Image.Image] = []
             for idx, img_url in enumerate(ctx.image_urls, 1):
                 try:
                     resp = await aiorequests.get(img_url, timeout=30)
@@ -1219,11 +1233,22 @@ class QQCommandRouter:
                     box, summary = await unit_recognizer.recognize(image)
                 finally:
                     image.close()
-                notes.append(f"图片{idx}识别: {summary}")
+                _, summary_imgs = extract_cq_images(summary)
+                preview_imgs.extend(summary_imgs)
                 if not box:
-                    await ctx.finish(f"图片{idx}未识别到任何队伍！")
+                    err_text = f"图片{idx}未识别到任何队伍！"
+                    if preview_imgs:
+                        await ctx.finish_image(stitch_images_vertical(preview_imgs), text=err_text)
+                    await ctx.finish(err_text)
+                team_desc = " / ".join(
+                    f"({len(team)}人) " + " ".join(db.get_unit_name(uid * 100 + 1) for uid in team)
+                    for team in box
+                )
+                notes.append(f"图片{idx}识别: {team_desc}")
                 defends += box
-            if notes:
+            if preview_imgs:
+                await ctx.reply_image(stitch_images_vertical(preview_imgs), text="\n".join(notes))
+            elif notes:
                 await ctx.reply_text("\n".join(notes))
         else:
             compact = "".join(body_text.split())

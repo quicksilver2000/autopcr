@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import io
 import logging
 import os
@@ -7,7 +8,7 @@ import re
 import secrets
 import time
 from dataclasses import dataclass
-from typing import Callable, Dict, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 from PIL import Image, ImageDraw, ImageFont
 from quart import Blueprint, Response
@@ -17,6 +18,44 @@ from .config import QQBotConfig
 logger = logging.getLogger("qq_official.media")
 
 URL_SCHEME_RE = re.compile(r"https?://", re.IGNORECASE)
+CQ_IMAGE_B64_RE = re.compile(r"\[CQ:image,file=base64://([A-Za-z0-9+/=\r\n]+)\]")
+
+
+def extract_cq_images(text: str) -> Tuple[str, List[Image.Image]]:
+    """Extract embedded [CQ:image,file=base64://...] segments into PIL Images."""
+    images: List[Image.Image] = []
+
+    def _replace(match: re.Match) -> str:
+        raw_b64 = match.group(1)
+        try:
+            raw_bytes = base64.b64decode(raw_b64)
+            img = Image.open(io.BytesIO(raw_bytes))
+            img.load()
+            images.append(img.convert("RGB"))
+        except Exception as exc:
+            logger.warning("Failed to decode embedded CQ base64 image: %s", exc)
+        return ""
+
+    cleaned = CQ_IMAGE_B64_RE.sub(_replace, text)
+    # Collapse excessive blank lines left after removing CQ tags
+    cleaned = "\n".join(line for line in cleaned.splitlines() if line.strip()).strip()
+    return cleaned, images
+
+
+def stitch_images_vertical(images: List[Image.Image], padding: int = 12, bg_color=(255, 255, 255)) -> Image.Image:
+    """Vertically combine multiple PIL images into a single image to save QQ passive reply quota."""
+    if len(images) == 1:
+        return images[0]
+    max_w = max(img.width for img in images)
+    total_h = sum(img.height for img in images) + padding * (len(images) + 1)
+    canvas = Image.new("RGB", (max_w + padding * 2, total_h), bg_color)
+    y = padding
+    for img in images:
+        rgb = img.convert("RGB")
+        x = (canvas.width - rgb.width) // 2
+        canvas.paste(rgb, (x, y))
+        y += rgb.height + padding
+    return canvas
 
 
 @dataclass

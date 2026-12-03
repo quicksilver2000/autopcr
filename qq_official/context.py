@@ -10,7 +10,14 @@ from PIL import Image
 
 from .api import QQAPIError, QQOfficialAPIClient
 from .config import QQBotConfig
-from .media import TempMediaStore, encode_image_for_qq, format_safe_url_text, make_qr_image
+from .media import (
+    TempMediaStore,
+    encode_image_for_qq,
+    extract_cq_images,
+    format_safe_url_text,
+    make_qr_image,
+    stitch_images_vertical,
+)
 from .storage import BindingStore
 
 logger = logging.getLogger("qq_official.context")
@@ -90,6 +97,15 @@ class QQEventContext:
     async def reply_text(self, text: str) -> None:
         if not text:
             return
+        if "[CQ:image,file=base64://" in text:
+            cleaned_text, imgs = extract_cq_images(text)
+            if imgs:
+                combined = stitch_images_vertical(imgs)
+                await self.reply_image(combined, text=cleaned_text)
+                return
+            text = cleaned_text
+            if not text:
+                return
         seq = await self._next_seq()
         try:
             await self.api.send_message(
