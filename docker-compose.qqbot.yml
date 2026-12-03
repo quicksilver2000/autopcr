@@ -1,0 +1,50 @@
+# AutoPCR + QQ 官方机器人（WebSocket 模式）NAS Compose 部署文件
+# 镜像由 .github/workflows/build_qqbot_docker_image.yml 自动构建（支持 linux/arm64 与 linux/amd64）
+#
+# 使用方式：
+#   1. 将本文件内容粘贴到 NAS Compose，或与 .env.qqbot 同目录执行：
+#      docker compose -f docker-compose.qqbot.yml --env-file .env.qqbot up -d
+#   2. 如直接把值填在下方 environment 中，则不需要额外 .env 文件
+
+services:
+  autopcr_new:
+    image: ghcr.io/quicksilver2000/autopcr:qqbot
+    container_name: autopcr_new
+    restart: ${RESTART_POLICY:-unless-stopped}
+    ports:
+      - "${HOST_PORT:-13200}:${AUTOPCR_SERVER_PORT:-13200}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      # ---- AutoPCR 基础配置 ----
+      - AUTOPCR_SERVER_HOST=${AUTOPCR_SERVER_HOST:-0.0.0.0}
+      - AUTOPCR_SERVER_PORT=${AUTOPCR_SERVER_PORT:-13200}
+      - AUTOPCR_SERVER_DEBUG_LOG=${AUTOPCR_SERVER_DEBUG_LOG:-false}
+      - AUTOPCR_SERVER_ALLOW_REGISTER=${AUTOPCR_SERVER_ALLOW_REGISTER:-true}
+      - AUTOPCR_SERVER_SUPERUSER=${AUTOPCR_SERVER_SUPERUSER:-}
+      - AUTOPCR_PUBLIC_ADDRESS=${AUTOPCR_PUBLIC_ADDRESS:-autopcr.simon-sun.cn}
+      - AUTOPCR_USE_HTTPS=${AUTOPCR_USE_HTTPS:-true}
+      - TZ=${TZ:-Asia/Shanghai}
+
+      # ---- QQ 官方机器人（WebSocket 模式）配置 ----
+      - QQBOT_APPID=${QQBOT_APPID:-}
+      - QQBOT_SECRET=${QQBOT_SECRET:-}
+      - QQBOT_SANDBOX=${QQBOT_SANDBOX:-false}
+      - QQBOT_ALLOW_TEXT_URL=${QQBOT_ALLOW_TEXT_URL:-false}
+      - QQBOT_PREFER_FILE_DATA=${QQBOT_PREFER_FILE_DATA:-true}
+      - QQBOT_ADMIN_OPENIDS=${QQBOT_ADMIN_OPENIDS:-}
+      - QQBOT_SUPERUSER_OPENIDS=${QQBOT_SUPERUSER_OPENIDS:-}
+
+      # ---- JJC 竞技场配置 ----
+      - QQBOT_ENABLE_JJC=${QQBOT_ENABLE_JJC:-true}
+      - AUTOPCR_JJC_SIMULATOR_URL=${AUTOPCR_JJC_SIMULATOR_URL:-http://host.docker.internal:8080}
+    volumes:
+      - ./cache:/app/cache
+      - ./result:/app/result
+      - ./log:/app/log
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:${AUTOPCR_SERVER_PORT:-13200}/qqbot/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s

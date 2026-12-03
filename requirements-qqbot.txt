@@ -1,0 +1,5 @@
+# Extra dependencies for qq_official plugin (installed together with requirements.txt)
+aiofiles>=23.2.1
+qrcode>=7.4.2
+# Pin <4.11 to stay 100% compatible with numpy~=1.26.4 and prebuilt manylinux2014_aarch64 cp310 wheels
+opencv-python-headless>=4.8.0,<4.11
