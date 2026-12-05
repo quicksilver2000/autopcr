@@ -65,66 +65,66 @@ def build_default_c2c_menu(enable_jjc: bool = True) -> Dict[str, Any]:
 
 
 def build_default_group_panel_items(enable_jjc: bool = True) -> List[Dict[str, Any]]:
-    """Build global Group slash command panel items (max 20 items)."""
+    """Build global Group slash command panel items (max 20 items, name<=14, desc<=30 weighted chars)."""
     items: List[Dict[str, Any]] = [
-        _cmd_item("绑定", "群内扫码绑定已有AutoPCR账号"),
-        _cmd_item("注册", "群内扫码注册新账号并自动绑定"),
-        _cmd_item("清日常", "清理默认小号日常（可选填昵称）"),
+        _cmd_item("绑定", "扫码绑定已有AutoPCR账号"),
+        _cmd_item("注册", "扫码注册新账号并自动绑定"),
+        _cmd_item("清日常", "清理默认小号日常(可选昵称)"),
         _cmd_item("清日常所有", "并行清理名下所有小号日常"),
         _cmd_item("日常报告", "查看最近一次清日常报告图"),
         _cmd_item("日常记录", "查看历史清日常状态记录"),
-        _cmd_item("配置日常", "获取AutoPCR网页配置二维码"),
+        _cmd_item("配置日常", "获取网页端配置二维码"),
         _cmd_item("卡池", "查看当前与近期卡池信息"),
         _cmd_item("半月刊", "查看近期活动日程半月刊"),
-        _cmd_item("查装备", "查询角色缺口装备（可选rank/fav）"),
-        _cmd_item("刷图推荐", "根据装备缺口计算最优刷图方案"),
-        _cmd_item("查角色", "查询指定角色练度（填角色昵称）"),
+        _cmd_item("查装备", "查缺口装备(可选rank/fav)"),
+        _cmd_item("刷图推荐", "计算缺口装备最优刷图方案"),
+        _cmd_item("查角色", "查指定角色练度(填昵称)"),
         _cmd_item("查深域", "查看个人深域通关情况"),
-        _cmd_item("识图", "附带阵容截图识别角色并生成编队"),
+        _cmd_item("识图", "附带截图识别角色生成编队"),
     ]
     if enable_jjc:
         items.extend(
             [
-                _cmd_item("jjc建议", "输入防守阵容或附图获取拆解建议"),
-                _cmd_item("jjc盲打", "输入防守阵容或附图生成盲打矩阵"),
-                _cmd_item("pjjc盲打", "多队防守生成无冲突三队盲打矩阵"),
-                _cmd_item("jjc模拟", "模拟5v5对阵（进攻 vs 防守）"),
+                _cmd_item("jjc建议", "输入防守或附图获取拆解建议"),
+                _cmd_item("jjc盲打", "输入防守或附图生成盲打矩阵"),
+                _cmd_item("pjjc盲打", "多队防守生成三队盲打矩阵"),
+                _cmd_item("jjc模拟", "模拟5v5对阵(进攻 vs 防守)"),
                 _cmd_item("jjc热门防守", "查看近7天JJC热门防守Top8"),
             ]
         )
-    items.append(_cmd_item("帮助", "查看全部30+指令完整说明图"))
+    items.append(_cmd_item("帮助", "查看全部指令完整说明图"))
     return items[:20]
 
 
 def build_default_c2c_panel_items(enable_jjc: bool = True) -> List[Dict[str, Any]]:
-    """Build global C2C slash command panel items (max 20 items)."""
+    """Build global C2C slash command panel items (max 20 items, name<=14, desc<=30 weighted chars)."""
     items: List[Dict[str, Any]] = [
-        _cmd_item("绑定", "扫码或输入账号密码绑定AutoPCR"),
-        _cmd_item("注册", "注册新AutoPCR账号并自动绑定"),
+        _cmd_item("绑定", "扫码或输入账号密码绑定"),
+        _cmd_item("注册", "注册新AutoPCR账号并绑定"),
         _cmd_item("我的账号", "查看已绑定账号与小号列表"),
-        _cmd_item("清日常", "清理默认小号日常（可选填昵称）"),
+        _cmd_item("清日常", "清理默认小号日常(可选昵称)"),
         _cmd_item("清日常所有", "并行清理名下所有小号日常"),
         _cmd_item("日常报告", "查看最近一次清日常报告图"),
         _cmd_item("日常记录", "查看历史清日常状态记录"),
-        _cmd_item("配置日常", "获取AutoPCR网页配置二维码"),
+        _cmd_item("配置日常", "获取网页端配置二维码"),
         _cmd_item("卡池", "查看当前与近期卡池信息"),
         _cmd_item("半月刊", "查看近期活动日程半月刊"),
-        _cmd_item("查装备", "查询角色缺口装备（可选rank/fav）"),
-        _cmd_item("刷图推荐", "根据装备缺口计算最优刷图方案"),
-        _cmd_item("查角色", "查询指定角色练度（填角色昵称）"),
+        _cmd_item("查装备", "查缺口装备(可选rank/fav)"),
+        _cmd_item("刷图推荐", "计算缺口装备最优刷图方案"),
+        _cmd_item("查角色", "查指定角色练度(填昵称)"),
         _cmd_item("查深域", "查看个人深域通关情况"),
-        _cmd_item("识图", "附带阵容截图识别角色并生成编队"),
+        _cmd_item("识图", "附带截图识别角色生成编队"),
     ]
     if enable_jjc:
         items.extend(
             [
-                _cmd_item("jjc建议", "输入防守阵容或附图获取拆解建议"),
-                _cmd_item("jjc盲打", "输入防守阵容或附图生成盲打矩阵"),
-                _cmd_item("pjjc盲打", "多队防守生成无冲突三队盲打矩阵"),
-                _cmd_item("jjc模拟", "模拟5v5对阵（进攻 vs 防守）"),
+                _cmd_item("jjc建议", "输入防守或附图获取拆解建议"),
+                _cmd_item("jjc盲打", "输入防守或附图生成盲打矩阵"),
+                _cmd_item("pjjc盲打", "多队防守生成三队盲打矩阵"),
+                _cmd_item("jjc模拟", "模拟5v5对阵(进攻 vs 防守)"),
             ]
         )
-    items.append(_cmd_item("帮助", "查看全部30+指令完整说明图"))
+    items.append(_cmd_item("帮助", "查看全部指令完整说明图"))
     return items[:20]
 
 
@@ -165,11 +165,20 @@ async def _sync_one_panel(
         if current_norm == desired_norm:
             return f"unchanged (panel_id={panel_id})"
         payload: Dict[str, Any] = {"items": items, "remark": remark}
-        if current_panel.get("version") is not None:
-            payload["version"] = int(current_panel["version"])
-        elif existing.get("version") is not None:
-            payload["version"] = int(existing["version"])
-        await api.update_panel(panel_id, payload)
+        old_ver = current_panel.get("version")
+        if old_ver is None:
+            old_ver = existing.get("version")
+        if old_ver is not None:
+            payload["version"] = int(old_ver) + 1
+        try:
+            await api.update_panel(panel_id, payload)
+        except QQAPIError as exc:
+            if "version" in payload:
+                logger.warning("PUT /v2/panels/%s with incremented version failed (%s), retrying without version", panel_id, exc)
+                payload.pop("version", None)
+                await api.update_panel(panel_id, payload)
+            else:
+                raise
         return f"updated (panel_id={panel_id}, items={len(items)})"
 
     created = await api.create_panel(
