@@ -6,12 +6,24 @@ import os
 import re
 import secrets
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 
 QID_PATTERN = re.compile(r"^g?\d{5,12}$")
 GROUP_NUM_PATTERN = re.compile(r"^\d{5,12}$")
+
+
+@dataclass
+class WebBindSession:
+    token: str
+    openid: str
+    scene: str
+    group_openid: Optional[str]
+    default_mode: str  # "bind" or "register"
+    expires_at: float
+    attempts_left: int = 5
 
 
 class BindingStore:
@@ -26,6 +38,8 @@ class BindingStore:
         self._interaction_map: Dict[str, str] = {}
         # Ephemeral one-time bind codes: code -> (qid, expires_at)
         self._bind_codes: Dict[str, Tuple[str, float]] = {}
+        # Ephemeral one-time web bind/register sessions: token -> WebBindSession
+        self._web_bind_sessions: Dict[str, WebBindSession] = {}
         self._load_sync()
 
     def _load_sync(self) -> None:
@@ -139,3 +153,74 @@ class BindingStore:
             self._users[openid] = qid
             self._save_sync()
             return qid
+
+    def _prune_web_bind_sessions(self) -> None:
+        now = time.monotonic()
+        expired = [
+            tok
+            for tok, sess in self._web_bind_sessions.items()
+            if sess.expires_at <= now or sess.attempts_left <= 0
+        ]
+        for tok in expired:
+            self._web_bind_sessions.pop(tok, None)
+        if len(self._web_bind_sessions) > 256:
+            oldest = sorted(self._web_bind_sessions.items(), key=lambda kv: kv[1].expires_at)
+            for tok, _ in oldest[: len(self._web_bind_sessions) - 256]:
+                self._web_bind_sessions.pop(tok, None)
+
+    async def create_web_bind_token(
+        self,
+        openid: str,
+        *,
+        scene: str = "group",
+        group_openid: Optional[str] = None,
+        default_mode: str = "bind",
+        ttl_seconds: int = 300,
+        max_attempts: int = 5,
+    ) -> str:
+        """Create a single-use web bind/register token bound to a specific user openid."""
+        async with self._lock:
+            self._prune_web_bind_sessions()
+            token = secrets.token_urlsafe(24)
+            self._web_bind_sessions[token] = WebBindSession(
+                token=token,
+                openid=openid,
+                scene=scene,
+                group_openid=group_openid,
+                default_mode="register" if default_mode == "register" else "bind",
+                expires_at=time.monotonic() + ttl_seconds,
+                attempts_left=max_attempts,
+            )
+            return token
+
+    def get_web_bind_session(self, token: str) -> Optional[WebBindSession]:
+        self._prune_web_bind_sessions()
+        sess = self._web_bind_sessions.get(token)
+        if sess is None or sess.expires_at <= time.monotonic() or sess.attempts_left <= 0:
+            self._web_bind_sessions.pop(token, None)
+            return None
+        return sess
+
+    async def record_web_bind_failure(self, token: str) -> int:
+        async with self._lock:
+            self._prune_web_bind_sessions()
+            sess = self._web_bind_sessions.get(token)
+            if sess is None:
+                return 0
+            sess.attempts_left -= 1
+            remaining = max(0, sess.attempts_left)
+            if remaining <= 0:
+                self._web_bind_sessions.pop(token, None)
+            return remaining
+
+    async def complete_web_bind(self, token: str, qid: str) -> Optional[WebBindSession]:
+        if not QID_PATTERN.fullmatch(qid):
+            raise ValueError("无效的账号ID（需为5~12位数字，或 g+5~12位数字）")
+        async with self._lock:
+            self._prune_web_bind_sessions()
+            sess = self._web_bind_sessions.pop(token, None)
+            if sess is None or sess.expires_at <= time.monotonic() or sess.attempts_left <= 0:
+                return None
+            self._users[sess.openid] = qid
+            self._save_sync()
+            return sess

@@ -62,7 +62,12 @@ def build_application():
     ws_client = QQBotWebSocketClient(config, api_client, router.handle_gateway_event)
 
     server = HttpServer(host=SERVER_HOST, port=SERVER_PORT)
-    qqbot_bp = create_qqbot_blueprint(media_store, status_provider=ws_client.status_snapshot)
+    qqbot_bp = create_qqbot_blueprint(
+        media_store,
+        status_provider=ws_client.status_snapshot,
+        storage=storage,
+        config=config,
+    )
     server.quart.register_blueprint(qqbot_bp)
 
     runtime_tasks: list[asyncio.Task] = []

@@ -112,6 +112,8 @@ class TempMediaStore:
 def create_qqbot_blueprint(
     media_store: TempMediaStore,
     status_provider: Optional[Callable[[], Dict]] = None,
+    storage=None,
+    config: Optional[QQBotConfig] = None,
 ) -> Blueprint:
     bp = Blueprint("qq_official", __name__, url_prefix="/qqbot")
 
@@ -134,6 +136,10 @@ def create_qqbot_blueprint(
             safe_name = quote(entry.filename or filename or "download.bin")
             headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{safe_name}"
         return Response(entry.data, mimetype=entry.mimetype, headers=headers)
+
+    if storage is not None:
+        from .web_bind import register_web_bind_routes
+        register_web_bind_routes(bp, storage, config)
 
     return bp
 

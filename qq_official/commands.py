@@ -56,13 +56,11 @@ PROXY_QID_RE = re.compile(r"^代(g?\d{5,12})$")
 
 HELP_LINES = [
     "=== AutoPCR QQ官方机器人指令菜单（支持 / 或 # 或无前缀）===",
-    "【账号绑定（首次使用必看）】",
-    "- /注册 <QQ号> <密码>  （私聊）注册Web账号并自动绑定",
-    "- /绑定 <QQ号> <密码>  （私聊）绑定已有Web账号，并返回群绑定码",
-    "- /群绑定码            （私聊）生成6位一次性群绑定码",
-    "- /绑定码 <6位码>      （群聊）无需密码安全绑定本群账号",
+    "【账号绑定（群内扫码即可，无需私聊、不暴露密码）】",
+    "- /绑定                群内获取专属扫码页，安全绑定已有网页账号",
+    "- /注册                群内获取专属扫码页，一键注册新账号并自动绑定",
     "- /我的账号 | /解绑 | /我的id",
-    "- /绑定群 <群号> | /解绑群  （管理员）绑定群公会账号",
+    "- /绑定群 <群号> | /解绑群 | /代绑 <openid> <QQ号>  （管理员）",
     "【日常与定时】",
     "- /配置日常  获取网页端配置二维码",
     "- /清日常 [昵称] | /清日常所有",
@@ -383,6 +381,9 @@ class QQCommandRouter:
         if head == "查绑定":
             await self._cmd_list_bindings(ctx)
             return True
+        if head == "代绑":
+            await self._cmd_admin_bind(ctx, rest)
+            return True
 
         # 2. Daily, cron, status, gacha, OCR commands
         if head == "清日常所有":
@@ -500,14 +501,16 @@ class QQCommandRouter:
             if not sender_qid:
                 if ctx.scene == "group":
                     await ctx.finish(
-                        "您尚未在本群绑定账号。\n"
-                        "请先私聊机器人发送：/绑定 <QQ号> <密码> 获取6位群绑定码，再在本群发送：/绑定码 <6位码>"
+                        "您尚未在本群绑定 AutoPCR 账号（无需私聊机器人即可完成）：\n"
+                        "• 已有网页账号：直接在本群发 @机器人 /绑定\n"
+                        "• 首次使用新用户：直接在本群发 @机器人 /注册\n"
+                        "机器人会发送专属绑定二维码，手机长按扫码即可在加密网页中安全完成注册与绑定！"
                     )
                 else:
                     await ctx.finish(
                         "您尚未绑定 AutoPCR 账号。\n"
-                        "已有网页账号请发：/绑定 <QQ号> <密码>\n"
-                        "新用户请发：/注册 <QQ号> <密码>"
+                        "• 扫码绑定/注册：发送 /绑定 或 /注册\n"
+                        "• 直接指令绑定：/绑定 <QQ号> <密码> 或 /注册 <QQ号> <密码>"
                     )
             target_qid = sender_qid
 
@@ -565,12 +568,58 @@ class QQCommandRouter:
             hint="长按识别二维码打开配置页面（注册后请私聊发送 /绑定 <QQ号> <密码>）",
         )
 
+    async def _send_web_bind_qr(
+        self,
+        ctx: QQEventContext,
+        *,
+        default_mode: str,
+        leaked_password_in_group: bool = False,
+    ) -> None:
+        if not self.config.public_url:
+            await ctx.finish("服务器未配置公网访问地址（AUTOPCR_PUBLIC_ADDRESS），暂无法生成扫码绑定页")
+
+        token = await self.storage.create_web_bind_token(
+            ctx.user_openid,
+            scene=ctx.scene,
+            group_openid=ctx.group_openid,
+            default_mode=default_mode,
+            ttl_seconds=300,
+        )
+        bind_url = self.config.build_bind_url(token)
+        mode_title = "AutoPCR 注册并绑定（5分钟内有效）" if default_mode == "register" else "AutoPCR 账号绑定（5分钟内有效）"
+
+        hint_lines = []
+        if leaked_password_in_group:
+            hint_lines.append("⚠️ 请尽快撤回刚才包含密码的消息！为保护安全，请勿在群里直接发密码。")
+        hint_lines.append("请【本人】手机长按识别下方二维码，在网页中安全完成绑定/注册（无需私聊机器人）：")
+        if default_mode == "register":
+            hint_lines.append("1. 输入 5~12 位数字 QQ 号并设置网页登录密码，一键注册并自动绑定")
+            hint_lines.append("2. 已有账号也可直接点「绑定已有账号」页签完成关联")
+        else:
+            hint_lines.append("1. 已有网页账号：直接输入 QQ 号 + 网页密码 确认绑定")
+            hint_lines.append("2. 新用户：点击页内「注册新账号并绑定」即可一站完成")
+        hint_lines.append("3. 提交成功后即可回群发 @机器人 /清日常 或前往网页端配置小号")
+
+        await ctx.reply_url(
+            bind_url,
+            title=mode_title,
+            hint="\n".join(hint_lines),
+        )
+
     async def _cmd_register(self, ctx: QQEventContext, args: List[str]) -> None:
-        if ctx.scene == "group":
-            await ctx.finish("为保护密码安全，请私聊机器人发送：/注册 <QQ号> <密码>")
         if not ALLOW_REGISTER:
             await ctx.finish("当前服务器已关闭新用户注册，请联系管理员")
+        if ctx.scene == "group":
+            await self._send_web_bind_qr(
+                ctx,
+                default_mode="register",
+                leaked_password_in_group=len(args) >= 2,
+            )
+            return
         if len(args) < 2:
+            if self.config.public_url:
+                await self._send_web_bind_qr(ctx, default_mode="register")
+                return
             await ctx.finish("用法：/注册 <5~12位数字QQ号> <网页登录密码>")
         qid, password = args[0].strip(), args[1].strip()
         try:
@@ -581,18 +630,22 @@ class QQCommandRouter:
         code = await self.storage.create_bind_code(qid)
         await ctx.finish(
             f"注册并绑定成功！账号ID：{qid}\n"
-            f"1. 如需在QQ群里使用，请在5分钟内到群里发送：@机器人 /绑定码 {code}\n"
+            f"1. 如需在QQ群里使用，可在群里直接发 @机器人 /绑定 扫码，或在5分钟内发 @机器人 /绑定码 {code}\n"
             f"2. 发送 /配置日常 扫码登录网页端添加游戏账号与日常配置"
         )
 
     async def _cmd_bind(self, ctx: QQEventContext, args: List[str]) -> None:
         if ctx.scene == "group":
-            await ctx.finish(
-                "为保护密码安全，禁止在群聊直接输入密码。\n"
-                "请私聊机器人发送：/绑定 <QQ号> <密码>（或已绑定用户发 /群绑定码），"
-                "获取6位绑定码后在群里发：@机器人 /绑定码 <6位码>"
+            await self._send_web_bind_qr(
+                ctx,
+                default_mode="bind",
+                leaked_password_in_group=len(args) >= 2,
             )
+            return
         if len(args) < 2:
+            if self.config.public_url:
+                await self._send_web_bind_qr(ctx, default_mode="bind")
+                return
             await ctx.finish("用法：/绑定 <网页登录QQ号> <网页登录密码>")
         qid, password = args[0].strip(), args[1].strip()
         if not usermgr.validate_password(qid, password):
@@ -603,8 +656,23 @@ class QQCommandRouter:
         code = await self.storage.create_bind_code(qid)
         await ctx.finish(
             f"私聊绑定成功！已关联账号：{qid}\n"
-            f"若要在QQ群内使用，请在5分钟内到对应群中发送：@机器人 /绑定码 {code}"
+            f"若要在QQ群内使用，可在群里发 @机器人 /绑定 扫码，或在5分钟内发 @机器人 /绑定码 {code}"
         )
+
+    async def _cmd_admin_bind(self, ctx: QQEventContext, args: List[str]) -> None:
+        if not await ctx.is_admin():
+            await ctx.finish("仅管理员可以使用 /代绑 指令")
+        if len(args) < 2:
+            await ctx.finish("用法：/代绑 <用户OpenID> <5~12位数字QQ号>（让对方先发 /我的id 获取 OpenID）")
+        target_openid, qid = args[0].strip(), args[1].strip()
+        if qid not in set(usermgr.qids()):
+            await ctx.finish(f"账号 {qid} 尚未注册，请先让对方发 /注册 扫码注册或在网页端创建")
+        try:
+            await self.storage.bind_user(target_openid, qid)
+        except ValueError as exc:
+            await ctx.finish(str(exc))
+            return
+        await ctx.finish(f"代绑成功！已将 OpenID({target_openid[:8]}...) 关联至账号 {qid}")
 
     async def _cmd_create_bind_code(self, ctx: QQEventContext) -> None:
         if ctx.scene == "group":

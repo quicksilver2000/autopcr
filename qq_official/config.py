@@ -118,6 +118,11 @@ class QQBotConfig:
             return f"{base}/{quote(filename)}"
         return base
 
+    def build_bind_url(self, token: str) -> str:
+        if not self.public_url:
+            return ""
+        return f"{self.public_url.rstrip('/')}/qqbot/bind/{token}"
+
     @classmethod
     def from_env(cls, cache_dir: str | Path | None = None) -> "QQBotConfig":
         app_id = os.getenv("QQBOT_APPID", "").strip()
