@@ -384,6 +384,9 @@ class QQCommandRouter:
         if head == "代绑":
             await self._cmd_admin_bind(ctx, rest)
             return True
+        if head == "同步面板":
+            await self._cmd_sync_panels(ctx)
+            return True
 
         # 2. Daily, cron, status, gacha, OCR commands
         if head == "清日常所有":
@@ -673,6 +676,15 @@ class QQCommandRouter:
             await ctx.finish(str(exc))
             return
         await ctx.finish(f"代绑成功！已将 OpenID({target_openid[:8]}...) 关联至账号 {qid}")
+
+    async def _cmd_sync_panels(self, ctx: QQEventContext) -> None:
+        if not await ctx.is_admin():
+            await ctx.finish("仅管理员可以同步指令面板与菜单")
+        from .panel_sync import sync_menu_and_panels
+
+        results = await sync_menu_and_panels(self.api, self.config, force=True)
+        lines = ["指令面板与自定义菜单同步结果："] + [f"- {k}: {v}" for k, v in results.items()]
+        await ctx.finish("\n".join(lines))
 
     async def _cmd_create_bind_code(self, ctx: QQEventContext) -> None:
         if ctx.scene == "group":

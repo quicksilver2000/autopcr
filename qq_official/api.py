@@ -227,3 +227,38 @@ class QQOfficialAPIClient:
             body["event_id"] = event_id
 
         return await self._request("POST", path, json_body=body, timeout_seconds=30.0)
+
+    # ------------------------------------------------------------------
+    # Custom Menu (/v2/menu) & Command Panels (/v2/panels)
+    # ------------------------------------------------------------------
+
+    async def get_menu(self) -> Dict[str, Any]:
+        return await self._request("GET", "/v2/menu", timeout_seconds=15.0)
+
+    async def put_menu(self, menu: Dict[str, Any]) -> Dict[str, Any]:
+        return await self._request("PUT", "/v2/menu", json_body={"menu": menu}, timeout_seconds=15.0)
+
+    async def list_panels(self, scope: str, limit: int = 50) -> Dict[str, Any]:
+        return await self._request("GET", f"/v2/panels?scope={scope}&limit={limit}", timeout_seconds=15.0)
+
+    async def create_panel(
+        self,
+        scope: str,
+        panel: Dict[str, Any],
+        *,
+        target_type: str = "all",
+    ) -> Dict[str, Any]:
+        body: Dict[str, Any] = {
+            "scope": scope,
+            "target_type": target_type,
+            "panel": panel,
+        }
+        return await self._request("POST", "/v2/panels", json_body=body, timeout_seconds=15.0)
+
+    async def update_panel(self, panel_id: str, panel: Dict[str, Any]) -> Dict[str, Any]:
+        return await self._request(
+            "PUT",
+            f"/v2/panels/{panel_id}",
+            json_body={"panel": panel},
+            timeout_seconds=15.0,
+        )

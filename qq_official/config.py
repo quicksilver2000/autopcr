@@ -94,6 +94,7 @@ class QQBotConfig:
     media_ttl_seconds: int = 300
     excel_ttl_seconds: int = 600
     prefer_file_data_upload: bool = True
+    sync_menu_panel: bool = True
 
     @property
     def daily_login_url(self) -> str:
@@ -178,4 +179,5 @@ class QQBotConfig:
             interaction_map=interaction_map,
             data_dir=data_dir,
             prefer_file_data_upload=_parse_bool(os.getenv("QQBOT_PREFER_FILE_DATA"), default=True),
+            sync_menu_panel=_parse_bool(os.getenv("QQBOT_SYNC_MENU_PANEL"), default=True),
         )

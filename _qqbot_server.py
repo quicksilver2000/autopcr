@@ -34,6 +34,7 @@ from autopcr.util.logger import instance as autopcr_logger  # noqa: E402
 from qq_official.api import QQOfficialAPIClient  # noqa: E402
 from qq_official.commands import QQCommandRouter  # noqa: E402
 from qq_official.media import TempMediaStore, create_qqbot_blueprint  # noqa: E402
+from qq_official.panel_sync import sync_menu_and_panels  # noqa: E402
 from qq_official.storage import BindingStore  # noqa: E402
 from qq_official.ws_client import QQBotWebSocketClient  # noqa: E402
 
@@ -82,6 +83,10 @@ def build_application():
         queue_crons()
         runtime_tasks.append(asyncio.create_task(db_start(), name="autopcr_db_start"))
         runtime_tasks.append(asyncio.create_task(ws_client.run_forever(), name="qqbot_ws"))
+        if config.sync_menu_panel and config.app_id and config.client_secret:
+            runtime_tasks.append(
+                asyncio.create_task(sync_menu_and_panels(api_client, config), name="qqbot_panel_sync")
+            )
 
     @server.quart.after_serving
     async def _shutdown():
